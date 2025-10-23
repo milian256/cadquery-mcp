@@ -1,0 +1,12 @@
+# Core MCP dependencies
+mcp>=1.0.0
+
+# HTTP transport dependencies
+aiohttp>=3.8.0
+asyncio
+
+# CadQuery (optional - will work in mock mode if not available)
+cadquery>=2.4.0
+
+# Additional dependencies
+numpy>=1.21.0

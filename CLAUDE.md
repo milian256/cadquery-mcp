@@ -8,15 +8,23 @@ CadQuery MCP Server is a Model-Code-Parameter (MCP) server that provides a bridg
 
 ## Architecture
 
-The project consists of two main components:
+The project consists of three main components:
 
 1. **Main MCP Server** (`cadquery_fastmcp.py`):
    - FastMCP-based server exposing CadQuery functionality
    - Manages workspaces for organizing 3D models
    - Provides tools for creating primitive shapes, boolean operations, and file exports
+   - Supports both stdio and HTTP transports
    - Supports both real CadQuery operations and mock mode when CadQuery is unavailable
 
-2. **CQ-Editor Bridge** (`cq_editor_bridge.py`):
+2. **HTTP Transport Module** (`http_transport.py`):
+   - Implements MCP Streamable HTTP transport with Server-Sent Events (SSE)
+   - Handles JSON-RPC message processing over HTTP
+   - Provides CORS support for browser-based clients
+   - Includes security features like Origin validation
+   - Maintains session management for HTTP connections
+
+3. **CQ-Editor Bridge** (`cq_editor_bridge.py`):
    - Integration layer for CQ-Editor visual editing
    - Manages CQ-Editor subprocess lifecycle
    - Handles script synchronization between server and editor
@@ -27,22 +35,90 @@ The project consists of two main components:
 - Python 3.7+
 - CadQuery: `pip install cadquery`
 - FastMCP: `pip install mcp`
+- aiohttp: `pip install aiohttp` (for HTTP transport)
 
 ### Running the Server
+
+#### STDIO Transport (Original)
 ```bash
 python cadquery_fastmcp.py
+# or explicitly
+python cadquery_fastmcp.py --transport stdio
 ```
 
-The server runs on stdio transport and can be configured in MCP client settings like this:
+#### HTTP Transport (New)
+```bash
+python cadquery_fastmcp.py --transport http --host localhost --port 8080
+```
+
+#### Environment Variables
+```bash
+# Set transport via environment variables
+export MCP_TRANSPORT=http
+export MCP_HOST=localhost
+export MCP_PORT=8080
+python cadquery_fastmcp.py
+
+# For Docker deployment
+export MCP_TRANSPORT=http
+export MCP_HOST=0.0.0.0
+export MCP_PORT=8080
+```
+
+### Client Configuration
+
+#### STDIO Transport
 ```json
 {
     "mcpServers": {
         "cadquery": {
             "command": "python",
-            "args": ["cadquery_fastmcp.py"]
+            "args": ["cadquery_fastmcp.py", "--transport", "stdio"]
         }
     }
 }
+```
+
+#### HTTP Transport
+For HTTP clients, connect to:
+- MCP Endpoint: `http://localhost:8080/mcp`
+- Health Check: `http://localhost:8080/health`
+- Server Info: `http://localhost:8080/info`
+
+The HTTP transport supports both JSON responses and Server-Sent Events (SSE) for streaming.
+
+### Docker Deployment
+
+#### Build and Run
+```bash
+# Build the Docker image
+docker build -t cadquery-mcp .
+
+# Run the container
+docker run -p 8080:8080 cadquery-mcp
+
+# Or use docker-compose
+docker-compose up
+```
+
+#### Docker Compose with Custom Settings
+```bash
+# Create a custom docker-compose.override.yml
+version: '3.8'
+services:
+  cadquery-mcp:
+    environment:
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8080
+      - MCP_TRANSPORT=http
+    ports:
+      - "8080:8080"
+```
+
+#### Production Deployment
+```bash
+# Run with production profile (includes nginx)
+docker-compose --profile production up
 ```
 
 ## Key MCP Tools

@@ -5,9 +5,57 @@ import sys
 import tempfile
 import json
 import base64
+import argparse
 from typing import Optional, Dict, List, Any, Union
 # At the top of your cadquery_fastmcp.py file, import the bridge
 from cq_editor_bridge import CQEditorBridge, integrate_with_mcp_server
+
+class ServerConfig:
+    """Configuration for the MCP server"""
+    def __init__(self):
+        self.transport = os.getenv('MCP_TRANSPORT', 'stdio')
+        self.host = os.getenv('MCP_HOST', 'localhost')
+        self.port = int(os.getenv('MCP_PORT', '8080'))
+
+def parse_args():
+    """Parse command line arguments"""
+    parser = argparse.ArgumentParser(description='CadQuery MCP Server')
+    parser.add_argument('--transport', choices=['stdio', 'http'],
+                       default=os.getenv('MCP_TRANSPORT', 'stdio'),
+                       help='Transport protocol to use (stdio or http)')
+    parser.add_argument('--host', default=os.getenv('MCP_HOST', 'localhost'),
+                       help='Host to bind to for HTTP transport')
+    parser.add_argument('--port', type=int, default=int(os.getenv('MCP_PORT', '8080')),
+                       help='Port to bind to for HTTP transport')
+    return parser.parse_args()
+
+def create_http_server(mcp, host='localhost', port=8080):
+    """Create HTTP server for MCP transport"""
+    try:
+        import aiohttp
+        from aiohttp import web
+        import asyncio
+        import http_transport
+    except ImportError:
+        print("HTTP transport requires aiohttp. Install with: pip install aiohttp")
+        return None
+
+    async def run_http_server():
+        app = await http_transport.create_http_app(mcp)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, host, port)
+        await site.start()
+        print(f"CadQuery MCP server running on http://{host}:{port}")
+        print(f"MCP endpoint: http://{host}:{port}/mcp")
+        try:
+            await asyncio.Future()  # Run forever
+        except KeyboardInterrupt:
+            print("Shutting down server...")
+        finally:
+            await runner.cleanup()
+
+    return run_http_server
 
 
 
@@ -688,6 +736,28 @@ def execute_cq_script(script: str, name: str = None) -> dict:
             }
         }
 
+def main():
+    """Main entry point for the MCP server"""
+    args = parse_args()
+
+    print(f"Starting CadQuery MCP server with {args.transport} transport")
+
+    if args.transport == 'stdio':
+        # Run with stdio transport (original behavior)
+        mcp.run(transport='stdio')
+    elif args.transport == 'http':
+        # Run with HTTP transport
+        http_server = create_http_server(mcp, args.host, args.port)
+        if http_server is None:
+            print("Failed to create HTTP server. Check dependencies.")
+            sys.exit(1)
+
+        # Run HTTP server
+        import asyncio
+        asyncio.run(http_server())
+    else:
+        print(f"Unknown transport: {args.transport}")
+        sys.exit(1)
+
 if __name__ == "__main__":
-    # Initialize and run the server
-    mcp.run(transport='stdio')
+    main()
