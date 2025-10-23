@@ -40,3 +40,5 @@ ENV/
 # Operating System
 .DS_Store
 Thumbs.db 
+
+node_modules
