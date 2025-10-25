@@ -35,13 +35,13 @@ def create_http_server(mcp, host='localhost', port=8080):
         import aiohttp
         from aiohttp import web
         import asyncio
-        import http_transport
+        import simple_http_transport
     except ImportError:
         print("HTTP transport requires aiohttp. Install with: pip install aiohttp")
         return None
 
     async def run_http_server():
-        app = await http_transport.create_http_app(mcp)
+        app = await simple_http_transport.create_simple_http_app(mcp)
         runner = web.AppRunner(app)
         await runner.setup()
         site = web.TCPSite(runner, host, port)

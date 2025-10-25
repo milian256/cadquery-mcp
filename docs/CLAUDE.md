@@ -121,6 +121,64 @@ services:
 docker-compose --profile production up
 ```
 
+## Internet Access with ngrok
+
+### Quick Start
+```bash
+# Run the setup script (Windows PowerShell)
+.\setup-ngrok.ps1
+
+# Or run the setup script (Linux/Mac)
+chmod +x setup-ngrok.sh
+./setup-ngrok.sh
+```
+
+### Manual Setup
+
+1. **Get ngrok Authtoken**:
+   - Visit https://dashboard.ngrok.com/get-started/your-authtoken
+   - Copy your authtoken
+
+2. **Create .env file**:
+   ```bash
+   # .env
+   NGROK_AUTHTOKEN=your_actual_authtoken_here
+   NGROK_DOMAIN=your-domain.ngrok.io  # Optional, requires paid plan
+   ```
+
+3. **Start with ngrok**:
+   ```bash
+   # Method 1: Docker with ngrok (recommended)
+   docker-compose -f docker-compose.ngrok.yml --profile ngrok up -d
+
+   # Method 2: Custom domain (paid plan)
+   docker-compose -f docker-compose.ngrok.yml --profile ngrok-sidecar up -d
+   ```
+
+4. **Access your server**:
+   - **ngrok URL**: `https://random-words.ngrok.io/mcp`
+   - **ngrok Dashboard**: `http://localhost:4040`
+   - **Local URL**: `http://localhost:8080`
+
+### Client Configuration
+Once ngrok is running, configure your MCP client with:
+```json
+{
+    "mcpServers": {
+        "cadquery": {
+            "url": "https://your-ngrok-url.ngrok.io/mcp",
+            "transport": "http"
+        }
+    }
+}
+```
+
+### ngrok Features
+- **Free Plan**: Random URLs, 1 tunnel, 40 connections/minute
+- **Paid Plan**: Static domains, unlimited tunnels, more connections
+- **Security**: HTTPS/TLS encryption built-in
+- **Monitoring**: Web dashboard at `localhost:4040`
+
 ## Key MCP Tools
 
 ### Workspace Management

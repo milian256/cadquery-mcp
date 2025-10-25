@@ -2301,7 +2301,7 @@ async def handle_callback() -> tuple[str, str | None]:
 async def main():
     """Run the OAuth client example."""
     oauth_auth = OAuthClientProvider(
-        server_url="http://localhost:8001",
+        server_url="http://localhost:8080",
         client_metadata=OAuthClientMetadata(
             client_name="Example MCP Client",
             redirect_uris=[AnyUrl("http://localhost:3000/callback")],
@@ -2314,7 +2314,7 @@ async def main():
         callback_handler=handle_callback,
     )
 
-    async with streamablehttp_client("http://localhost:8001/mcp", auth=oauth_auth) as (read, write, _):
+    async with streamablehttp_client("http://localhost:8080/mcp", auth=oauth_auth) as (read, write, _):
         async with ClientSession(read, write) as session:
             await session.initialize()
 

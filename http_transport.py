@@ -71,7 +71,7 @@ class HTTPMCPTransport:
                 # This is a request that expects a response
                 if accepts_sse and self.mcp_server:
                     # Use SSE for streaming response
-                    return await self._handle_sse_request(data, session_id)
+                    return await self._handle_sse_request(data, session_id, request)
                 else:
                     # Return direct JSON response
                     return await self._handle_json_request(data, session_id)
@@ -185,7 +185,7 @@ class HTTPMCPTransport:
         logger.warning(f"Origin {origin} not in allowed list")
         return False
 
-    async def _handle_sse_request(self, data: Dict, session_id: str) -> Response:
+    async def _handle_sse_request(self, data: Dict, session_id: str, request: Request) -> Response:
         """Handle request that will be responded to via SSE"""
         response = StreamResponse()
         response.content_type = 'text/event-stream'
@@ -255,13 +255,33 @@ class HTTPMCPTransport:
             if method == 'tools/list':
                 # Get tools from FastMCP server
                 tools = []
-                for tool_name, tool_func in self.mcp_server._tools.items():
-                    if hasattr(tool_func, '__doc__'):
-                        tools.append({
-                            'name': tool_name,
-                            'description': tool_func.__doc__ or f"Tool: {tool_name}",
-                            # Note: In a full implementation, you'd extract the schema from function signature
-                        })
+                try:
+                    # Access tools through the FastMCP server
+                    if hasattr(self.mcp_server, '_tools') and self.mcp_server._tools:
+                        for tool_name, tool_info in self.mcp_server._tools.items():
+                            if isinstance(tool_info, dict) and 'function' in tool_info:
+                                tool_func = tool_info['function']
+                                tools.append({
+                                    'name': tool_name,
+                                    'description': tool_func.__doc__ or f"Tool: {tool_name}",
+                                    'inputSchema': getattr(tool_func, '_input_schema', {
+                                        'type': 'object',
+                                        'properties': {},
+                                        'required': []
+                                    })
+                                })
+                            elif hasattr(tool_info, '__doc__'):
+                                tools.append({
+                                    'name': tool_name,
+                                    'description': tool_info.__doc__ or f"Tool: {tool_name}",
+                                    'inputSchema': {
+                                        'type': 'object',
+                                        'properties': {},
+                                        'required': []
+                                    }
+                                })
+                except Exception as e:
+                    logger.error(f"Error accessing tools: {e}")
 
                 return {
                     'result': {'tools': tools},
@@ -309,7 +329,14 @@ class HTTPMCPTransport:
             elif method == 'resources/list':
                 # List available resources
                 return {
-                    'result': {'resources': []},
+                    'result': {'resources': [
+                        {
+                            'uri': 'workspace://current',
+                            'name': 'Current Workspace',
+                            'description': 'Information about the current CadQuery workspace',
+                            'mimeType': 'application/json'
+                        }
+                    ]},
                     'id': request_id
                 }
 
@@ -335,14 +362,29 @@ class HTTPMCPTransport:
                     'id': request_id
                 }
 
+            elif method == 'prompts/list':
+                # List available prompts
+                return {
+                    'result': {'prompts': []},
+                    'id': request_id
+                }
+
             elif method == 'initialize':
                 # Initialize connection
                 return {
                     'result': {
-                        'protocolVersion': '2024-11-05',
+                        'protocolVersion': '2025-06-18',
                         'capabilities': {
-                            'tools': {},
-                            'resources': {}
+                            'tools': {
+                                'listChanged': True
+                            },
+                            'resources': {
+                                'listChanged': True
+                            },
+                            'prompts': {
+                                'listChanged': True
+                            },
+                            'logging': {}
                         },
                         'serverInfo': {
                             'name': 'CadQuery MCP Server',

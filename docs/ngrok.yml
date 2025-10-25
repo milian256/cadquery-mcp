@@ -1,0 +1,24 @@
+# ngrok configuration for CadQuery MCP Server
+# Visit https://dashboard.ngrok.com/get-started/your-authtoken to get your auth token
+
+version: "2"
+authtoken: ${NGROK_AUTHTOKEN}
+
+tunnels:
+  cadquery-mcp:
+    proto: http
+    addr: cadquery-mcp:8080
+    domain: ${NGROK_DOMAIN}
+    bind_tls: true
+    inspect: false
+    web_addr: 0.0.0.0:4040
+
+  # Alternative tunnel without custom domain
+  cadquery-mcp-random:
+    proto: http
+    addr: cadquery-mcp:8080
+    bind_tls: true
+    inspect: false
+    web_addr: 0.0.0.0:4040
+    labels:
+      - edge=ngrok-edge-trusted
